@@ -1,0 +1,13 @@
+food_order_ai/
+├── app.py                 # Main Flask server (replaces main.py)
+├── ai_engine.py           # AI logic + Ollama configuration
+├── db_config.py           # MySQL connection settings
+├── static/                # Frontend assets
+│   ├── style.css          # Styling for the chat and menu
+│   └── script.js          # JS for API calls and UI updates
+├── templates/             # HTML files
+│   └── index.html         # Main page with menu and chat window
+├── tools/                 # AI function-calling tools
+│   ├── cart_tools.py      # add_to_cart, remove_from_cart
+│   └── menu_tools.py      # get_menu_details
+└── requirements.txt       # flask, flask-mysql, ollama

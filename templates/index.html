@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>AI Food Order</title>
+    <style>
+        body {
+            display: flex;
+            font-family: sans-serif;
+            height: 100vh;
+            margin: 0;
+        }
+
+        #menu {
+            width: 30%;
+            border-right: 1px solid #ccc;
+            padding: 20px;
+        }
+
+        #chat {
+            width: 70%;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        #log {
+            flex-grow: 1;
+            border: 1px solid #ddd;
+            padding: 10px;
+            overflow-y: auto;
+        }
+
+        input {
+            padding: 10px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="menu">
+        <h2>Menu</h2>
+        <div id="items"></div>
+    </div>
+    <div id="cart-container" style="width: 25%; border-left: 1px solid #ccc; padding: 20px;">
+        <h2>Your Cart</h2>
+        <div id="cart-items">
+            <!-- Cart items will be injected here -->
+        </div>
+        <p><strong>Total: $<span id="cart-total">0.00</span></strong></p>
+    </div>
+    <div id="chat">
+        <h2>Order with AI</h2>
+        <div id="log"></div>
+        <input type="text" id="in" placeholder="Order something..." onkeypress="if(event.key=='Enter') send()">
+    </div>
+</body>
+<script>
+    let hist = [];
+
+    // 1. Load the Menu from MySQL
+    async function load() {
+        try {
+            let res = await fetch('/menu');
+            let data = await res.json();
+            const menuDiv = document.getElementById('items');
+            menuDiv.innerHTML = data.map(i =>
+                `<p><strong>${i.name}</strong> - $${parseFloat(i.price).toFixed(2)}<br>
+                <small>${i.description}</small></p>`
+            ).join('');
+        } catch (err) {
+            console.error("Failed to load menu:", err);
+        }
+    }
+
+    // 2. Fetch and Display the Cart
+    async function updateCart() {
+        try {
+            let res = await fetch('/cart');
+            let items = await res.json();
+            let cartDiv = document.getElementById('cart-items');
+            let total = 0;
+
+            if (items.length === 0) {
+                cartDiv.innerHTML = "<p style='color:gray'>Your cart is empty.</p>";
+            } else {
+                cartDiv.innerHTML = items.map(item => {
+                    let subtotal = item.price * item.quantity;
+                    total += subtotal;
+                    return `<p><b>${item.name}</b> x${item.quantity} <br> 
+                            <span style="color:green">$${subtotal.toFixed(2)}</span></p>`;
+                }).join('');
+            }
+
+            document.getElementById('cart-total').innerText = total.toFixed(2);
+        } catch (err) {
+            console.error("Failed to update cart:", err);
+        }
+    }
+
+    // 3. Send Message and Update UI
+    async function send() {
+        let input = document.getElementById('in');
+        let log = document.getElementById('log');
+        let userText = input.value.trim();
+
+        if (!userText) return;
+
+        // Display User Message
+        log.innerHTML += `<div style="margin-bottom:10px;"><b>You:</b> ${userText}</div>`;
+        hist.push({ role: 'user', content: userText });
+        input.value = ''; // Clear input immediately
+
+        // Scroll to bottom
+        log.scrollTop = log.scrollHeight;
+
+        try {
+            // Send to AI
+            let res = await fetch('/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ history: hist })
+            });
+
+            let data = await res.json();
+
+            // Display AI Response
+            log.innerHTML += `<div style="margin-bottom:10px; color:#2c3e50;"><b>AI:</b> ${data.reply}</div>`;
+            hist.push({ role: 'assistant', content: data.reply });
+
+            // Scroll again
+            log.scrollTop = log.scrollHeight;
+
+            // REFRESH THE CART
+            await updateCart();
+
+        } catch (err) {
+            log.innerHTML += `<p style="color:red">Error connecting to server.</p>`;
+        }
+    }
+
+    // Initial Load
+    window.onload = () => {
+        load();
+        updateCart();
+    };
+</script>
+
+</html>
